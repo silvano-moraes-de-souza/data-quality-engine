@@ -1,4 +1,4 @@
-# Data quality report: shopflow-datagen scale 1, dirty mode
+# Relatório de qualidade de dados: shopflow-datagen escala 1, modo sujo
 
 ```
 DATA QUALITY SCORE
