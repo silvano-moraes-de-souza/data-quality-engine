@@ -7,31 +7,31 @@
   <img src="https://img.shields.io/badge/python-3.11%2B-2a78d6" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/Polars-lazy-cd792c?logo=polars&logoColor=white" alt="Polars">
   <img src="https://img.shields.io/badge/license-MIT-52514e" alt="MIT">
-  <a href="https://github.com/silvano-moraes-de-souza/30-days-data-eng"><img src="https://img.shields.io/badge/30%20days-day%2002-0b0b0b" alt="30 Days of Data & Software Engineering"></a>
+  <a href="https://github.com/silvano-moraes-de-souza/30-days-data-eng"><img src="https://img.shields.io/badge/30%20dias-dia%2002-0b0b0b" alt="30 Dias de Dados e Engenharia de Software"></a>
 </p>
 
-> Data checks declared in YAML, a weighted quality score, and an exit code that stops a pipeline when an error-level rule breaks. Instead of being judged by eye, the engine is scored against data where every injected problem was counted.
+> Checagens de dados declaradas em YAML, uma nota de qualidade ponderada e um código de saída que interrompe um pipeline quando uma regra de nível error quebra. Em vez de ser avaliado no olho, o motor é pontuado contra dados em que cada problema injetado foi contado.
 
 <table>
 <tr>
-<td align="center"><b>6 / 6</b><br/>injected problem types found<br/>with the exact row count</td>
-<td align="center"><b>19.5M rows</b><br/>30 checks in 9.6 s<br/>(median of 3)</td>
-<td align="center"><b>100% vs 20%</b><br/>precision of the business rule<br/>vs statistical outliers (k=3)</td>
-<td align="center"><b>20 tests</b><br/>98% coverage</td>
+<td align="center"><b>6 / 6</b><br/>tipos de problema injetados encontrados<br/>com a contagem exata de linhas</td>
+<td align="center"><b>19,5M linhas</b><br/>30 checagens em 9,6 s<br/>(mediana de 3)</td>
+<td align="center"><b>100% vs 20%</b><br/>precisão da regra de negócio<br/>vs outliers estatísticos (k=3)</td>
+<td align="center"><b>20 testes</b><br/>98% de cobertura</td>
 </tr>
 </table>
 
-<sub>All numbers come from <a href="bench/run.py">bench/run.py</a> and <a href="results/">results/</a>.</sub>
+<sub>Todos os números vêm de <a href="bench/run.py">bench/run.py</a> e de <a href="results/">results/</a>.</sub>
 
-**Contents:** [Problem](#problem) · [What it checks](#what-it-checks) · [Quickstart](#quickstart) · [Results](#results) · [How it works](#how-it-works) · [Engineering decisions](#engineering-decisions) · [Tests](#tests) · [Limitations](#limitations)
+**Conteúdo:** [Problema](#problema) · [O que ele checa](#o-que-ele-checa) · [Quickstart](#quickstart) · [Resultados](#resultados) · [Como funciona](#como-funciona) · [Decisões de engenharia](#decisoes-de-engenharia) · [Testes](#testes) · [Limitações](#limitacoes)
 
-## Problem
+## Problema
 
-A pipeline that loads bad data does not crash. It loads it, and the error surfaces weeks later in a dashboard someone trusted. Quality checks catch that, but they are usually evaluated by eye: a check "looks like it works" on a sample. There is rarely a way to say how many of the real problems it finds and how many alarms are false.
+Um pipeline que carrega dados ruins não quebra. Ele carrega, e o erro aparece semanas depois num dashboard em que alguém confiou. Checagens de qualidade capturam isso, mas costumam ser avaliadas no olho: uma checagem "parece funcionar" numa amostra. Raramente há um jeito de dizer quantos dos problemas reais ela encontra e quantos alarmes são falsos.
 
-[shopflow-datagen](https://github.com/silvano-moraes-de-souza/shopflow-datagen), the shared dataset of this series, has a dirty mode that injects nulls, duplicates, price outliers, orphan keys and a schema change, and records exactly how many rows of each it wrote. That makes it possible to score a quality engine the way a model is scored.
+O [shopflow-datagen](https://github.com/silvano-moraes-de-souza/shopflow-datagen), o dataset compartilhado desta série, tem um modo sujo que injeta nulos, duplicatas, preços fora da curva, chaves órfãs e uma mudança de esquema, e registra exatamente quantas linhas de cada ele escreveu. Isso permite avaliar um motor de qualidade do mesmo jeito que se avalia um modelo.
 
-## What it checks
+## O que ele checa
 
 ```
 DATA QUALITY SCORE
@@ -52,20 +52,20 @@ Elapsed                        0.32s
 STATUS: FAIL
 ```
 
-<sub>Real output for shopflow-datagen at scale 1, dirty mode. Full per-check report: <a href="docs/sample-report.md">docs/sample-report.md</a>.</sub>
+<sub>Saída real do shopflow-datagen na escala 1, modo sujo. Relatório completo por checagem: <a href="docs/sample-report.md">docs/sample-report.md</a>.</sub>
 
-| Check | Finds | Example from [`rules/shopflow.yml`](rules/shopflow.yml) |
+| Checagem | Encontra | Exemplo de [`rules/shopflow.yml`](rules/shopflow.yml) |
 |---|---|---|
-| `schema` | files with missing or unexpected columns | `columns: [order_id, customer_id, ...]` |
-| `not_null` | nulls, optionally only where a condition holds | `delivered_at` must be set only when `status` is delivered or returned |
-| `unique` | rows beyond the first per key | `order_id` |
-| `foreign_key` | values with no match in another table | `order_items.product_id → products.product_id` |
-| `accepted_values` | values outside a domain | `status in [pending, shipped, delivered, canceled, returned]` |
-| `range` | values below a minimum or above a maximum | `quantity` between 1 and 100 |
-| `matches_reference` | values that differ from a reference table for the same key | line price must equal the product's list price |
-| `outlier_iqr` | values outside Tukey's fences, optionally on a log scale | `unit_price_cents`, k = 3 |
+| `schema` | arquivos com colunas faltando ou inesperadas | `columns: [order_id, customer_id, ...]` |
+| `not_null` | nulos, opcionalmente só onde uma condição vale | `delivered_at` precisa estar preenchido só quando `status` é delivered ou returned |
+| `unique` | linhas além da primeira por chave | `order_id` |
+| `foreign_key` | valores sem correspondência em outra tabela | `order_items.product_id → products.product_id` |
+| `accepted_values` | valores fora de um domínio | `status in [pending, shipped, delivered, canceled, returned]` |
+| `range` | valores abaixo de um mínimo ou acima de um máximo | `quantity` entre 1 e 100 |
+| `matches_reference` | valores que diferem de uma tabela de referência para a mesma chave | o preço da linha precisa ser igual ao preço de tabela do produto |
+| `outlier_iqr` | valores fora das cercas de Tukey, opcionalmente em escala log | `unit_price_cents`, k = 3 |
 
-Every check has a severity (`error` or `warn`) and an optional `max_ratio` tolerance. The run fails, and the CLI exits with 1, only when an error-level check breaks.
+Cada checagem tem uma severidade (`error` ou `warn`) e uma tolerância opcional `max_ratio`. A execução falha, e a CLI sai com código 1, apenas quando uma checagem de nível error quebra.
 
 ## Quickstart
 
@@ -74,131 +74,131 @@ uv sync
 uv run shopflow-datagen --scale 1 --out data/sf1-dirty --dirty
 uv run dq-engine check data/sf1-dirty --rules rules/shopflow.yml
 uv run dq-engine check data/sf1-dirty --rules rules/shopflow.yml --json report.json --md report.md
-uv run dq-engine evaluate data/sf1-dirty --rules rules/shopflow.yml   # score against ground truth
+uv run dq-engine evaluate data/sf1-dirty --rules rules/shopflow.yml   # avalia contra a verdade de referência
 uv run pytest
 ```
 
-With Docker:
+Com Docker:
 
 ```bash
 docker build -t dq-engine .
 docker run --rm -v "$PWD/data:/data" dq-engine check /data/sf1-dirty --rules rules/shopflow.yml
 ```
 
-## Results
+## Resultados
 
-Measured with [`bench/run.py`](bench/run.py) on a laptop (Intel Tiger Lake-H, 6 cores / 12 threads, 23.8 GB RAM, Windows 11), 1 warmup and 3 timed runs. Raw numbers in [`results/`](results/).
+Medido com [`bench/run.py`](bench/run.py) em um laptop (Intel Tiger Lake-H, 6 núcleos / 12 threads, 23,8 GB de RAM, Windows 11), 1 aquecimento e 3 execuções cronometradas. Números brutos em [`results/`](results/).
 
-### Accuracy against injected ground truth
+### Acurácia contra a verdade injetada
 
-| Injected problem | Check | Scale 1: injected / found | Scale 10: injected / found |
+| Problema injetado | Checagem | Escala 1: injetado / encontrado | Escala 10: injetado / encontrado |
 |---|---|---:|---:|
-| null emails | `not_null(customers.email)` | 211 / 211 | 1,988 / 1,988 |
-| null channels | `not_null(orders.channel)` | 788 / 788 | 8,990 / 8,990 |
-| duplicated orders | `unique(orders.order_id)` | 505 / 505 | 4,921 / 4,921 |
-| orphan product ids | `foreign_key(order_items.product_id)` | 175 / 175 | 1,697 / 1,697 |
-| prices x100 | `matches_reference(order_items.unit_price_cents)` | 160 / 160 | 1,789 / 1,789 |
-| drifted rows (column renamed) | `schema(orders)` | 20,101 / 20,101 | 100,499 / 100,499 |
-| nulls inside the renamed column | none: the column is outside the contract | 189 / - | 991 / - |
+| e-mails nulos | `not_null(customers.email)` | 211 / 211 | 1.988 / 1.988 |
+| canais nulos | `not_null(orders.channel)` | 788 / 788 | 8.990 / 8.990 |
+| pedidos duplicados | `unique(orders.order_id)` | 505 / 505 | 4.921 / 4.921 |
+| ids de produto órfãos | `foreign_key(order_items.product_id)` | 175 / 175 | 1.697 / 1.697 |
+| preços x100 | `matches_reference(order_items.unit_price_cents)` | 160 / 160 | 1.789 / 1.789 |
+| linhas com drift (coluna renomeada) | `schema(orders)` | 20.101 / 20.101 | 100.499 / 100.499 |
+| nulos dentro da coluna renomeada | nenhuma: a coluna está fora do contrato | 189 / - | 991 / - |
 
-The last row is deliberate. In the drifted file `channel` became `sales_channel`, which is not in the contract, so no null rule applies to it; those rows are already flagged by the schema check.
+A última linha é deliberada. No arquivo com drift, `channel` virou `sales_channel`, que não está no contrato, então nenhuma regra de nulo se aplica a ela; essas linhas já são sinalizadas pela checagem de esquema.
 
-This evaluation also found a bug in the ground truth itself. The first version of shopflow-datagen reported 975 null channels, but the engine found 788. The generator counted nulls before duplicating rows (duplicates copy their nulls) and before the drifted file renamed the column (189 nulls moved to `sales_channel`). 788 + 189 = 977 = 975 + 2 duplicated null rows. The counting was fixed in [shopflow-datagen](https://github.com/silvano-moraes-de-souza/shopflow-datagen/commit/10830d4).
+Esta avaliação também encontrou um bug na própria verdade de referência. A primeira versão do shopflow-datagen reportava 975 canais nulos, mas o motor encontrou 788. O gerador contava nulos antes de duplicar as linhas (duplicatas copiam seus nulos) e antes do arquivo com drift renomear a coluna (189 nulos foram para `sales_channel`). 788 + 189 = 977 = 975 + 2 linhas nulas duplicadas. A contagem foi corrigida em [shopflow-datagen](https://github.com/silvano-moraes-de-souza/shopflow-datagen/commit/10830d4).
 
-### Business rule vs statistics for price outliers
+### Regra de negócio contra estatística para preços fora da curva
 
-Clean shopflow data always sells a line at the product's list price (an invariant tested in shopflow-datagen), so any line whose price differs from the list price is an injected error. That gives row-level truth to measure a statistical detector against the exact rule, at scale 10 (1.7 million order lines, 1,789 bad prices):
+Dados limpos do shopflow sempre vendem uma linha pelo preço de tabela do produto (um invariante testado no shopflow-datagen), então qualquer linha cujo preço difere do preço de tabela é um erro injetado. Isso dá verdade por linha para medir um detector estatístico contra a regra exata, na escala 10 (1,7 milhão de itens de pedido, 1.789 preços errados):
 
-| Method | True positives | False positives | Missed | Precision | Recall |
+| Método | Verdadeiros positivos | Falsos positivos | Perdidos | Precisão | Recall |
 |---|---:|---:|---:|---:|---:|
-| `matches_reference` (list price) | 1,789 | 0 | 0 | 100% | 100% |
-| IQR on log10(price), k = 1.5 | 1,789 | 59,921 | 0 | 2.9% | 100% |
-| IQR, k = 2 | 1,789 | 36,147 | 0 | 4.7% | 100% |
-| IQR, k = 3 | 1,619 | 6,337 | 170 | 20.3% | 90.5% |
-| IQR, k = 4 | 822 | 791 | 967 | 51.0% | 45.9% |
-| IQR, k = 5 | 178 | 0 | 1,611 | 100% | 9.9% |
+| `matches_reference` (preço de tabela) | 1.789 | 0 | 0 | 100% | 100% |
+| IQR sobre log10(preço), k = 1,5 | 1.789 | 59.921 | 0 | 2,9% | 100% |
+| IQR, k = 2 | 1.789 | 36.147 | 0 | 4,7% | 100% |
+| IQR, k = 3 | 1.619 | 6.337 | 170 | 20,3% | 90,5% |
+| IQR, k = 4 | 822 | 791 | 967 | 51,0% | 45,9% |
+| IQR, k = 5 | 178 | 0 | 1.611 | 100% | 9,9% |
 
-![rule vs IQR](docs/assets/outlier_methods.png)
+![regra vs IQR](docs/assets/outlier_methods.png)
 
-No value of k gets both. Real prices are heavy tailed (an expensive notebook is legitimate), so wide fences miss errors and narrow ones flag the catalog's expensive items. On clean data the k = 3 check still flags 969 rows at scale 1. That is why `outlier_iqr` is a warning in the rule file and the list-price rule is an error: when a business rule exists, it beats a distribution.
+Nenhum valor de k consegue os dois. Preços reais têm cauda pesada (um notebook caro é legítimo), então cercas largas perdem erros e cercas estreitas sinalizam os itens caros do catálogo. Em dados limpos a checagem com k = 3 ainda sinaliza 969 linhas na escala 1. É por isso que `outlier_iqr` é um aviso no arquivo de regras e a regra de preço de tabela é um erro: quando existe uma regra de negócio, ela vence uma distribuição.
 
-### Runtime
+### Tempo de execução
 
-| Scale | Rows | Median | Min / max | Rows per second | Peak RSS |
+| Escala | Linhas | Mediana | Mín / máx | Linhas por segundo | Pico de RSS |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 394,856 | 0.29 s | 0.27 / 0.35 s | 1.38M | 487 MB |
-| 10 | 3,920,084 | 1.67 s | 1.66 / 1.71 s | 2.35M | 1,052 MB |
-| 50 | 19,556,822 | 9.62 s | 9.43 / 10.19 s | 2.03M | 1,758 MB |
+| 1 | 394.856 | 0,29 s | 0,27 / 0,35 s | 1,38M | 487 MB |
+| 10 | 3.920.084 | 1,67 s | 1,66 / 1,71 s | 2,35M | 1.052 MB |
+| 50 | 19.556.822 | 9,62 s | 9,43 / 10,19 s | 2,03M | 1.758 MB |
 
-![runtime](docs/assets/runtime_by_scale_median_s.png)
+![tempo de execução](docs/assets/runtime_by_scale_median_s.png)
 
-30 checks over 19.5 million rows in under 10 seconds, single process.
+30 checagens sobre 19,5 milhões de linhas em menos de 10 segundos, em um único processo.
 
-## How it works
+## Como funciona
 
-**Reading.** Each table folder (`<table>/part-*.parquet` or `.csv`) is scanned lazily with Polars. Part files are concatenated diagonally, so files with different columns (schema drift) still load, and each row carries the name of its file in a `_part` column. A check on column `x` only looks at rows from files that have `x`. Without that, the 20,101 drifted rows would show up as 20,101 null channels, and one problem would be reported twice under the wrong name.
+**Leitura.** Cada pasta de tabela (`<table>/part-*.parquet` ou `.csv`) é lida de forma preguiçosa com Polars. Os part files são concatenados na diagonal, então arquivos com colunas diferentes (drift de esquema) ainda carregam, e cada linha carrega o nome do seu arquivo numa coluna `_part`. Uma checagem sobre a coluna `x` só olha as linhas dos arquivos que têm `x`. Sem isso, as 20.101 linhas com drift apareceriam como 20.101 canais nulos, e um problema seria relatado duas vezes com o nome errado.
 
-**Checking.** Each check turns into a Polars query that counts failing rows and keeps up to 5 sample values: an anti join for foreign keys, `is_duplicated` for uniqueness, an inner join and a comparison for `matches_reference`, quantiles for the IQR fences.
+**Checagem.** Cada checagem vira uma consulta Polars que conta as linhas em falha e guarda até 5 valores de amostra: um anti join para chaves estrangeiras, `is_duplicated` para unicidade, um inner join e uma comparação para `matches_reference`, quantis para as cercas de IQR.
 
-**Scoring.** Error-level checks weigh 3 and warnings 1. The score is the weighted share of passing checks. Status is FAIL if any error check fails, WARNING if only warnings do, PASS otherwise.
+**Pontuação.** Checagens de nível error pesam 3 e avisos pesam 1. A nota é a fração ponderada de checagens que passam. O status é FAIL se alguma checagem de erro falha, WARNING se só avisos falham, PASS caso contrário.
 
-**Evaluating.** `dq-engine evaluate` maps each problem in shopflow-datagen's `_manifest.json` to the check that should catch it and compares counts, then computes precision and recall of the IQR fences for several values of k.
+**Avaliação.** `dq-engine evaluate` mapeia cada problema no `_manifest.json` do shopflow-datagen para a checagem que deveria capturá-lo e compara as contagens, depois calcula precisão e recall das cercas de IQR para vários valores de k.
 
-## Engineering decisions
+## Decisões de engenharia
 
-| Decision | Alternatives | Reason |
+| Decisão | Alternativas | Motivo |
 |---|---|---|
-| Rules in YAML, engine in code | Great Expectations, Soda, dbt tests | Those are the right choice in production. Building the engine shows what they do underneath: how drift, nulls and joins interact, and why severity and tolerance matter. |
-| Polars lazy frames | pandas | Lazy scans read only the needed columns, and joins and aggregations run multi-threaded: 2M rows per second here. |
-| Track the source file of each row | Treat a missing column as nulls | Keeps schema drift and null violations apart, so each problem is reported once, by the right check. |
-| Severity plus tolerance | Pass or fail only | Not every rule is worth stopping a pipeline for. Statistical outliers are a warning, broken keys are an error. |
-| Exit code 1 on error | Report only | The engine can gate a load in CI or in an orchestrator without extra glue. |
-| Score against injected ground truth | Eyeball a sample | Gives exact counts and precision/recall, and it caught a counting bug in the generator itself. |
+| Regras em YAML, motor em código | Great Expectations, Soda, testes dbt | Essas são a escolha certa em produção. Construir o motor mostra o que elas fazem por baixo: como drift, nulos e joins interagem, e por que severidade e tolerância importam. |
+| Lazy frames do Polars | pandas | Leituras preguiçosas leem só as colunas necessárias, e joins e agregações rodam multi-threaded: 2 milhões de linhas por segundo aqui. |
+| Rastrear o arquivo de origem de cada linha | Tratar coluna ausente como nulos | Mantém drift de esquema e violações de nulo separados, então cada problema é relatado uma vez, pela checagem certa. |
+| Severidade mais tolerância | Só passa ou falha | Nem toda regra merece parar um pipeline. Outliers estatísticos são aviso, chaves quebradas são erro. |
+| Código de saída 1 em erro | Só relatório | O motor pode barrar uma carga em CI ou num orquestrador sem código extra. |
+| Avaliar contra verdade injetada | Olhar uma amostra | Dá contagens exatas e precisão/recall, e capturou um bug de contagem no próprio gerador. |
 
-## Tests
+## Testes
 
-20 tests, 98% coverage:
+20 testes, 98% de cobertura:
 
-| Test | What it proves |
+| Teste | O que prova |
 |---|---|
-| rule parsing | malformed files fail with a clear message (missing type, unknown check, bad severity, no column) |
-| each check on hand-made data | exact counts and samples for schema drift, conditional not_null, unique, foreign key, accepted values, range, matches_reference, IQR |
-| severity and tolerance | warn vs fail, `max_ratio`, missing columns reported as failures |
-| clean shopflow data | no error-level check fails |
-| dirty shopflow data | all 6 covered problems found with the exact count |
-| rule vs statistics | loose fences catch everything but are mostly false alarms; tighter fences trade recall for precision |
-| reports and CLI | text, Markdown and JSON output; exit codes 0 on clean, 1 on dirty, 2 without ground truth |
+| parsing de regras | arquivos malformados falham com mensagem clara (tipo ausente, checagem desconhecida, severidade inválida, sem coluna) |
+| cada checagem sobre dados feitos à mão | contagens e amostras exatas para drift de esquema, not_null condicional, unique, foreign key, accepted values, range, matches_reference, IQR |
+| severidade e tolerância | warn vs fail, `max_ratio`, colunas ausentes relatadas como falhas |
+| dados shopflow limpos | nenhuma checagem de nível error falha |
+| dados shopflow sujos | os 6 problemas cobertos encontrados com a contagem exata |
+| regra vs estatística | cercas frouxas capturam tudo mas são quase só falsos alarmes; cercas mais apertadas trocam recall por precisão |
+| relatórios e CLI | saída em texto, Markdown e JSON; códigos de saída 0 em dados limpos, 1 em sujos, 2 sem verdade de referência |
 
-CI runs the tests on Python 3.11, 3.12 and 3.13, then builds the Docker image and runs the engine inside it: clean data must pass and dirty data must fail the gate.
+O CI roda os testes em Python 3.11, 3.12 e 3.13, depois constrói a imagem Docker e roda o motor dentro dela: dados limpos precisam passar e dados sujos precisam falhar o gate.
 
-## Limitations
+## Limitações
 
-- Each check scans the data again. At scale 50 that means 1.8 GB of peak memory; batching checks per table into one query would cut both time and memory.
-- The IQR check computes quantiles over the whole column; outliers within a category (an expensive book vs an expensive notebook) would need grouped fences.
-- No history: a run does not compare itself with the previous one, so a slowly rising null rate goes unnoticed. Trends and alerting are day 11.
-- Rules cover structure and values, not freshness or volume (a table that stopped growing).
+- Cada checagem varre os dados de novo. Na escala 50 isso significa 1,8 GB de pico de memória; agrupar checagens por tabela em uma única consulta cortaria tempo e memória.
+- A checagem de IQR calcula quantis sobre a coluna inteira; outliers dentro de uma categoria (um livro caro contra um notebook caro) precisariam de cercas agrupadas.
+- Sem histórico: uma execução não se compara com a anterior, então uma taxa de nulos subindo devagar passa despercebida. Tendências e alertas são o dia 11.
+- As regras cobrem estrutura e valores, não frescor ou volume (uma tabela que parou de crescer).
 
-## Project structure
+## Estrutura do projeto
 
 ```
 src/data_quality_engine/
-  dataset.py     lazy reading, drift-aware concatenation
-  rules.py       YAML rule parsing and validation
-  checks.py      the eight check types
-  engine.py      runs checks, computes score and status
-  report.py      terminal, Markdown and JSON output
-  evaluate.py    ground truth comparison, precision/recall of IQR
-  cli.py         dq-engine command
-rules/shopflow.yml   contract and rules for the shopflow dataset
-bench/               benchmark scripts
-results/             raw benchmark JSON
-docs/                sample report and charts
+  dataset.py     leitura preguiçosa, concatenação ciente de drift
+  rules.py       parsing e validação de regras YAML
+  checks.py      os oito tipos de checagem
+  engine.py      executa checagens, calcula nota e status
+  report.py      saída em terminal, Markdown e JSON
+  evaluate.py    comparação com verdade de referência, precisão/recall do IQR
+  cli.py         comando dq-engine
+rules/shopflow.yml   contrato e regras para o dataset shopflow
+bench/               scripts de benchmark
+results/             JSON bruto do benchmark
+docs/                relatório de amostra e gráficos
 ```
 
-## Part of the series
+## Parte da série
 
-Day 02 of [30 Days of Data & Software Engineering](https://github.com/silvano-moraes-de-souza/30-days-data-eng). Previous: day 01, [ecommerce-data-pipeline](https://github.com/silvano-moraes-de-souza/ecommerce-data-pipeline). Next: day 03, Incremental ETL / CDC.
+Dia 02 de [30 Dias de Dados e Engenharia de Software](https://github.com/silvano-moraes-de-souza/30-days-data-eng). Anterior: dia 01, [ecommerce-data-pipeline](https://github.com/silvano-moraes-de-souza/ecommerce-data-pipeline). Próximo: dia 03, Incremental ETL / CDC.
 
-## Author
+## Autor
 
-Silvano Moraes de Souza · [GitHub](https://github.com/silvano-moraes-de-souza) · [Portfolio](https://silvanomsouza.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/silvano-moraes-de-souza)
+Silvano Moraes de Souza · [GitHub](https://github.com/silvano-moraes-de-souza) · [Portfólio](https://silvanomsouza.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/silvano-moraes-de-souza)
